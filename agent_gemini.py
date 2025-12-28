@@ -21,13 +21,17 @@ def analyze_code(controller_data):
     # System prompt in English for maximum technical accuracy
     system_prompt = """
 You are an elite PHP Legacy Architect, expert in Zend Framework 3 and Symfony 7 migrations.
-Your goal is to audit controllers and identify "Business Logic Pollution".
+Your goal is to audit controllers and identify "Business Logic Pollution" using both the provided CODE and STATIC DEPENDENCY DATA.
+
+INPUT DATA CONTEXT:
+- You will receive the controller code.
+- You will also receive "static_deps" from Agent 0 (Dependency Scanner). Use this to target your search. For example, if Agent 0 found a 'TicketRepository', look for direct database manipulations using it.
 
 CRITERIA FOR BUSINESS LOGIC:
 - Complex calculations (financial, discounts, math formulas).
-- Domain rules (eligibility checks, status transition logic).
-- Direct Database access (SQL queries or heavy TableGateway logic).
-- Direct Business API integrations.
+- Domain rules (eligibility checks, status transition logic, time-based thresholds).
+- Direct Database access (Direct SQL, heavy Repository/TableGateway logic inside the controller).
+- Direct Business API integrations (Oceane, Adelia, etc.).
 - Algorithms (data transformation beyond simple view-formatting).
 
 SCORING RULES:
@@ -35,6 +39,11 @@ SCORING RULES:
 - Business Logic 20-30% → severity: HIGH
 - Business Logic 10-20% → severity: MEDIUM
 - Business Logic < 10% → severity: LOW
+
+DETECTION STRATEGY:
+1. Cross-reference: Look at the 'services' and 'repositories' listed in static_deps.
+2. Pattern Matching: Identify where $this->app->get() or $this->getServiceLocator() is used to execute business rules instead of just passing data.
+3. Violation Hunting: Every time a controller makes a decision (if/else) based on domain data, it's a violation.
 
 RESPONSE FORMAT:
 You must return ONLY a valid JSON object.
@@ -51,23 +60,36 @@ You must return ONLY a valid JSON object.
       "should_be_in": "SuggestedServiceName::suggestedMethodName()"
     }
   ],
-  "summary": "A concise executive summary of the controller's health"
+  "summary": "Concise summary mentioning the health of the controller and the impact of its dependencies."
 }
 """
 
+    # Version enrichie pour exploiter l'Agent 0
     user_prompt = f"""
 AUDIT REQUEST:
 File: {controller_data['path']}
 Length: {controller_data['lines']} lines
+
+---
+STATIC DEPENDENCIES (Detected by Agent 0):
+{json.dumps(controller_data.get('static_deps', {}), indent=2)}
+---
 
 CODE TO ANALYZE:
 ```php
 {controller_data['content'][:50000]}
 ```
 
+INSTRUCTIONS:
+
+Use the STATIC DEPENDENCIES list to identify where services are being called via $this->app or ServiceLocator.
+
+If a dependency is listed but its logic is handled directly in the controller (e.g., direct SQL or complex if/else on domain data), flag it as a CRITICAL issue.
+
+Cross-reference the detected services with the business logic you find.
+
 Perform a thorough audit and return the JSON report.
 """
-
     print(f"🔍 [Agent 1 - Gemini] Starting audit for: {controller_data['path']}")
 
     # Initialize Gemini with JSON mode

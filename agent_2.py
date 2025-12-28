@@ -8,70 +8,56 @@ load_dotenv()
 
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-def generate_roadmap(analysis):
+def generate_roadmap(analysis: dict, static_deps: dict = None):
     """
     Agent 2 : Génère roadmap de refonte
-    
-    Input : output de Agent 1
-    Output : roadmap structurée
+    Combine l'audit métier et la réalité technique (dépendances statiques)
     """
-    
+    # 1. Préparation du contexte des dépendances
+    deps_context = ""
+    if static_deps:
+        deps_context = f"""
+EXISTING CONTEXT (Detected by Agent 0):
+The following services and repositories are ALREADY available in the application.
+When suggesting new services, check if these can be reused or extended:
+{json.dumps(static_deps, indent=2)}
+"""
+
     system_prompt = """
-Tu es un architecte logiciel expert en modernisation de code legacy PHP.
+You are an expert Software Architect specializing in PHP legacy modernization.
+Your mission: propose a refactoring strategy based on the provided analysis.
 
-Ta mission : proposer une stratégie de refonte basée sur l'analyse reçue.
+GOLDEN RULES:
+1. REUSE: If Agent 0 detected an existing service (e.g., 'OceaneService'), do not create a new one for the same responsibility. Propose extending it instead.
+2. STRANGLE PATTERN: Do not replace everything at once. Move business logic to services, then simplify the controller.
+3. BUSINESS LOGIC: If business_logic_percentage > 20%, 'phase_0_required' MUST be true.
 
-RÈGLES CRITIQUES :
-- Si business_logic_percentage > 20% : Phase 0 OBLIGATOIRE (extraire business logic avant refactor UI)
-- Approche incrémentale (strangler pattern, pas big bang)
-- Estimation réaliste (developer avec tests)
-- Prioriser sécurité (pas casser production)
-
-Réponds UNIQUEMENT en JSON :
-{
-  "phase_0_required": true|false,
-  "reasoning": "pourquoi Phase 0 nécessaire (3-4 phrases)",
-  "total_effort_weeks": <nombre>,
-  "risk_level": "LOW|MEDIUM|HIGH|CRITICAL",
-  "phases": [
-    {
-      "phase": 0,
-      "name": "Business Logic Extraction",
-      "mandatory": true,
-      "duration_weeks": <nombre>,
-      "priority": "BLOCKING",
-      "tasks": ["task 1", "task 2", ...],
-      "deliverables": ["deliverable 1", ...]
-    },
-    {
-      "phase": 1,
-      "name": "Presentation Refactoring",
-      "duration_weeks": <nombre>,
-      "tasks": [...],
-      "deliverables": [...]
-    }
-  ],
-  "services_to_create": [
-    {
-      "service_name": "ServiceName",
-      "methods": ["method1()", "method2()"],
-      "extracts_from_lines": "début-fin"
-    }
-  ],
-  "quick_wins": ["quick win 1", "quick win 2"],
-  "critical_warnings": ["warning 1", ...]
-}
+STRICT OUTPUT FORMAT:
+Return ONLY a valid JSON object. Do not include any conversational text or markdown blocks.
+Required keys:
+- "phase_0_required": boolean
+- "total_effort_weeks": integer
+- "migration_priority": integer (1-5)
+- "risk_level": string ("Low" | "Medium" | "High" | "Critical")
+- "services_to_create": list of objects { "service_name": string, "methods": list, "action": "CREATE" | "EXTEND" }
 """
     
+    # 2. Injection du contexte dans le user_prompt
     user_prompt = f"""
-Voici l'analyse d'un controller PHP legacy :
+CONTEXT & DEPENDENCIES (Agent 0):
+{deps_context}
 
+---
+BUSINESS LOGIC AUDIT (Agent 1):
 {json.dumps(analysis, indent=2)}
 
-Génère une roadmap de refonte pragmatique, sécurisée, et incrémentale.
+---
+Generate a pragmatic, secure, and incremental refactoring roadmap.
+Leverage existing services listed above whenever possible.
+Ensure the JSON response is complete and matches the requested schema.
 """
     
-    print(f"🏗️  Agent 2: Generating roadmap...")
+    print(f"🏗️  Agent  2 Architect: Generating roadmap with Thinking mode...")
     
     response = client.messages.create(
         model="claude-sonnet-4-20250514",
