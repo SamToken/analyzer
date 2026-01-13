@@ -6,7 +6,7 @@
 -  **Branch `feature/microservices-split`**: Production microservices
 -  **This branch `master`**: Monolithic multi-agent orchestration (you are here)
 
-[Switch to monolithic →](../../tree/feature/microservices-split)
+[Switch to multiservices →](../../tree/feature/microservices-split)
 
 ---
 
