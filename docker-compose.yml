@@ -1,0 +1,35 @@
+version: '3.8'
+
+services:
+  # Service 1: Migration (Port 8001)
+  migration-service:
+    build: ./migration-service
+    container_name: migration-service
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./shared_data:/app/data:ro  # Lecture seule
+      - ./migration-service/app:/app/app  # Hot reload dev
+    environment:
+      - GOOGLE_CLOUD_PROJECT=scio-app-2025
+      - CHATBOT_SERVICE_URL=http://chatbot-sql-service:8000
+    networks:
+      - scio-network
+
+  # Service 2: Chatbot Text-to-SQL (Port 8002)
+  chatbot-sql-service:
+    build: ./chatbot-sql-service
+    container_name: chatbot-sql-service
+    ports:
+      - "8002:8000"
+    volumes:
+      - ./chatbot-sql-service/app:/app/app  # Hot reload dev
+    environment:
+      - GOOGLE_CLOUD_PROJECT=scio-app-2025
+      - MIGRATION_SERVICE_URL=http://migration-service:8000
+    networks:
+      - scio-network
+
+networks:
+  scio-network:
+    driver: bridge

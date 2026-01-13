@@ -1,78 +1,142 @@
-# PHP Legacy Analyzer
+# Analyzer - AI-Powered Legacy Modernization
 
-A multi-agent orchestration tool designed to audit legacy PHP controllers (Zend Framework 3) and generate modernization roadmaps for Symfony 7 migrations.
+> Multi-architecture platform for PHP code analysis and migration using AI/ML
 
-## Overview
+[![Python](https://img.shields.io/badge/python-3.11-blue)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.109-green)](https://fastapi.tiangolo.com/)
+[![Vertex AI](https://img.shields.io/badge/Vertex%20AI-Gemini-orange)](https://cloud.google.com/vertex-ai)
 
-This project uses a LangGraph-based multi-agent architecture to automate the analysis of legacy codebases. It identifies "Business Logic Pollution" in controllers and proposes a structured refactoring strategy.
+---
 
-### Architecture
+## 🎯 Overview
 
-1.  **Agent 1: Code Auditor (Gemini)**: Analyzes PHP controllers to detect complex calculations, domain rules, direct database access, and API integrations. It calculates a "Business Logic Percentage" and assigns a severity level.
-2.  **Agent 2: Roadmap Generator (Claude)**: Takes the audit results and generates a phased refactoring roadmap, including effort estimation, risk levels, and specific tasks.
+Enterprise tool for modernizing legacy Symfony/Zend applications with AI-powered analysis and intelligent data querying.
 
-## Project Structure
+**Two architectures:**
+- 🏢 **Monolithic** (`main`): Multi-agent orchestration for deep code analysis
+- 🚀 **Microservices** (`feature/microservices-split`): Production-ready distributed services
 
-- `orchestrator.py`: The main entry point that defines the LangGraph state machine and coordinates agents.
-- `security_analyzer.py`: A tool to sanitize PHP controllers by removing sensitive information (credentials, IPs, emails) before AI analysis.
-- `agent_gemini.py`: Implementation of the Code Auditor agent using Google Gemini.
-- `agent_2.py`: Implementation of the Roadmap Generator agent using Anthropic Claude.
-- `agent_claude.py`: Alternative Code Auditor implementation using Claude.
-- `sanitized_controllers/`: Directory containing sample PHP controllers for analysis.
-- `shell.nix`: Nix shell configuration for a reproducible development environment.
+---
 
-## Getting Started
+## 🏗️ Architecture: Monolithic (main)
 
-### Prerequisites
+LangGraph-based multi-agent system:
 
-- Python 3.11
-- Nix (optional, for environment setup)
-- API Keys for Google AI (Gemini) and Anthropic (Claude)
+**Agent 1: Code Auditor** (Gemini/Claude)
+- Analyzes legacy PHP controllers (Zend → Symfony 7)
+- Detects Business Logic Pollution
+- Calculates severity + dependencies
 
-### Installation
+**Agent 2: Roadmap Generator** (Claude)
+- Generates phased migration roadmaps
+- Effort estimation + risk assessment
 
-1.  **Environment Setup (Nix)**:
-    ```bash
-    nix-shell
-    ```
+**Use case:** Deep code analysis, migration planning
 
-2.  **Environment Setup (Manual)**:
-    ```bash
-    python -m venv venv
-    source venv/bin/activate
-    pip install google-generativeai anthropic langgraph python-dotenv
-    ```
+---
 
-3.  **Configuration**:
-    Create a `.env` file in the root directory with your API keys:
-    ```env
-    GOOGLE_API_KEY=your_google_api_key
-    ANTHROPIC_API_KEY=your_anthropic_api_key
-    ```
+## 🚀 Architecture: Microservices (feature branch)
 
-## Usage
+Two independent services with Nginx reverse proxy:
 
-### 1. Sanitize Controllers (Optional but Recommended)
+### Service 1: Text-to-SQL Chatbot (Port 8002)
 
-Before sending code to the AI, you can sanitize it to remove sensitive data. This tool scans a directory of controllers and outputs sanitized versions:
+Natural language → BigQuery SQL generation
 
-```bash
-python security_analyzer.py /path/to/your/legacy/controllers
+**Features:**
+- Response time < 3s on 100M+ rows
+- Complex queries (CASE WHEN, GROUP BY, JOINs)
+- Automatic validation & security checks
+
+**Tech:** FastAPI + Vertex AI (Gemini) + BigQuery
+
+**Endpoints:**
+```
+POST /api/text-to-sql/query      # Execute query
+POST /api/text-to-sql/generate   # Generate SQL only
+GET  /api/text-to-sql/datasets   # List datasets
 ```
 
-*Note: This will process controllers and output sanitized versions to `sanitized_controllers/`.*
+---
 
-### 2. Run Analysis
+### Service 2: Migration Orchestrator (Port 8001)
 
-To run the analysis on a specific controller:
+AI-powered Symfony migration service
 
-```bash
-python orchestrator.py sanitized_controllers/AssistantController.php
+**Features:**
+- Controller analysis
+- Business logic extraction
+- Migration roadmap generation
+
+**Tech:** FastAPI + Vertex AI (Gemini) + LangGraph
+
+**Endpoints:**
+```
+POST /migrate/{controller}   # Analyze controller
+GET  /health                 # Health check
 ```
 
-## Output
+---
 
-The tool generates:
-- Console logs showing the progress of each agent.
-- `analyzer_output.json`: Detailed audit and roadmap report.
-- `orchestrator_langgraph_output.json`: Full state of the LangGraph execution.
+### Communication
+```
+Legacy PHP (Windows)
+    ↓ REST API
+Nginx Proxy (8080)
+    ├─> /api/chatbot → Text-to-SQL (8002)
+    └─> /api/migration → Migration (8001)
+```
+
+---
+
+## 🚀 Quick Start
+
+### Monolithic
+```bash
+git checkout main
+pip install -r requirements.txt
+
+# Configure .env with GOOGLE_API_KEY and ANTHROPIC_API_KEY
+python orchestrator.py sanitized_controllers/YourController.php
+```
+
+### Microservices
+```bash
+git checkout feature/microservices-split
+
+# Docker Compose (recommended)
+docker-compose up --build
+
+# Manual
+cd chatbot-sql-service && uvicorn app.main:app --port 8002
+cd migration-service && uvicorn app.main:app --port 8001
+```
+
+**Test:**
+```bash
+curl http://localhost:8002/health
+curl -X POST http://localhost:8002/api/text-to-sql/query \
+  -H "Content-Type: application/json" \
+  -d '{"question": "Top 5 languages?", "dataset": "bigquery-public-data.github_repos"}'
+```
+
+---
+
+## 🛠️ Tech Stack
+
+| Component | Monolithic | Microservices |
+|-----------|------------|---------------|
+| **AI/ML** | Gemini + Claude (Anthropic) | Vertex AI (Gemini) |
+| **Framework** | LangGraph | FastAPI |
+| **Data** | N/A | BigQuery |
+| **Deploy** | Single process | Docker Compose |
+
+---
+
+## 🎓 Key Learnings
+
+- Multi-agent orchestration (LangGraph)
+- Monolith → Microservices patterns
+- Natural language → SQL generation
+- Legacy modernization (Strangler Fig)
+- Production AI/ML services

@@ -10,7 +10,7 @@ class TextToSQLGenerator:
     
     def __init__(self):
         self.llm = ChatVertexAI(
-            model_name="gemini-2.5-pro",
+            model_name="gemini-2.5-flash",
             temperature=0,
             project="scio-app-2025",
             location="us-central1"
