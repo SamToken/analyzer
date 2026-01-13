@@ -1,4 +1,16 @@
-# PHP Legacy Analyzer
+# Analyzer - Microservices Architecture
+
+> Production-ready distributed services for legacy modernization
+
+**📌 Two architectures available:**
+-  **Branch `feature/microservices-split`**: Production microservices
+-  **This branch `master`**: Monolithic multi-agent orchestration (you are here)
+
+[Switch to monolithic →](../../tree/feature/microservices-split)
+
+---
+
+Two independent services with Nginx reverse proxy...
 
 A multi-agent orchestration tool designed to audit legacy PHP controllers (Zend Framework 3) and generate modernization roadmaps for Symfony 7 migrations.
 
@@ -21,7 +33,6 @@ This project uses a LangGraph-based multi-agent architecture to automate the ana
 - `sanitized_controllers/`: Directory containing sample PHP controllers for analysis.
 - `shell.nix`: Nix shell configuration for a reproducible development environment.
 
-## Getting Started
 
 ### Prerequisites
 
