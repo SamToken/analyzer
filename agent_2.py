@@ -6,115 +6,108 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
+# Utilisation de Claude 3.5 Sonnet avec Thinking Mode
 client = anthropic.Anthropic(api_key=os.getenv("ANTHROPIC_API_KEY"))
 
-def generate_roadmap(analysis: dict, static_deps: dict = None):
+def generate_roadmap(analysis: dict, memory_context: list = None):
     """
-    Agent 2 : Génère roadmap de refonte
-    Combine l'audit métier et la réalité technique (dépendances statiques)
+    Agent 2 : L'Architecte (Version Symfony 7 Expert)
+    Combine l'audit de l'Agent 1 et les patterns sémantiques de ChromaDB
     """
-    # 1. Préparation du contexte des dépendances
-    deps_context = ""
-    if static_deps:
-        deps_context = f"""
-EXISTING CONTEXT (Detected by Agent 0):
-The following services and repositories are ALREADY available in the application.
-When suggesting new services, check if these can be reused or extended:
-{json.dumps(static_deps, indent=2)}
+    
+    # 1. Préparation du contexte sémantique (ce que Chroma a trouvé)
+    memory_info = ""
+    if memory_context:
+        memory_info = f"""
+SEMANTIC CONTEXT FROM PROJECT MEMORY (ChromaDB):
+Agent 0 & 1 found similar patterns in these files:
+{json.dumps(memory_context, indent=2)}
+Use this to see if we can unify logic into a single Symfony Service.
 """
 
     system_prompt = """
-You are an expert Software Architect specializing in PHP legacy modernization.
-Your mission: propose a refactoring strategy based on the provided analysis.
+You are a Lead Software Architect. Your goal is to convert a Zend Framework 3 legacy audit into a modern Symfony 7 Migration Roadmap.
 
-GOLDEN RULES:
-1. REUSE: If Agent 0 detected an existing service (e.g., 'OceaneService'), do not create a new one for the same responsibility. Propose extending it instead.
-2. STRANGLE PATTERN: Do not replace everything at once. Move business logic to services, then simplify the controller.
-3. BUSINESS LOGIC: If business_logic_percentage > 20%, 'phase_0_required' MUST be true.
+STRATEGIC INSTRUCTIONS:
+1. SYMFONY 7 STANDARDS: Always suggest PHP 8.3+ features (Attributes, Constructor Promotion, Strict Types).
+2. REPOSITORY PATTERN: If Agent 1 detected direct SQL or DB access, your roadmap MUST include the creation of a Doctrine Repository.
+3. CONTEXTUAL AWARENESS: Look at the 'SEMANTIC CONTEXT'. If multiple controllers do the same thing, suggest ONE shared Service/Trait.
+4. THINKING PROCESS: Analyze dependencies first, then determine the migration order (foundation services first).
 
 STRICT OUTPUT FORMAT:
-Return ONLY a valid JSON object. Do not include any conversational text or markdown blocks.
-Required keys:
-- "phase_0_required": boolean
-- "total_effort_weeks": integer
-- "migration_priority": integer (1-5)
-- "risk_level": string ("Low" | "Medium" | "High" | "Critical")
-- "services_to_create": list of objects { "service_name": string, "methods": list, "action": "CREATE" | "EXTEND" }
+Return ONLY a valid JSON object.
+{
+  "phase_0_required": boolean,
+  "total_effort_weeks": integer,
+  "migration_priority": 1-5,
+  "risk_level": "Low|Medium|High|Critical",
+  "symfony_architecture": {
+      "new_services": [
+          {
+              "class_name": "string",
+              "action": "CREATE|EXTEND",
+              "responsibilities": ["list of tasks"],
+              "dependencies": ["what it needs"]
+          }
+      ],
+      "repository_needed": boolean
+  },
+  "step_by_step_plan": ["Step 1...", "Step 2..."],
+  "architect_notes": "Technical advice for the developer"
+}
 """
-    
-    # 2. Injection du contexte dans le user_prompt
+
     user_prompt = f"""
-CONTEXT & DEPENDENCIES (Agent 0):
-{deps_context}
+{memory_info}
 
 ---
-BUSINESS LOGIC AUDIT (Agent 1):
+BUSINESS LOGIC AUDIT (Agent 1 Findings):
 {json.dumps(analysis, indent=2)}
-
 ---
-Generate a pragmatic, secure, and incremental refactoring roadmap.
-Leverage existing services listed above whenever possible.
-Ensure the JSON response is complete and matches the requested schema.
+
+Generate the Symfony 7 migration strategy. 
+Focus on decoupling the logic found in the audit and moving it to the 'symfony_architecture' section.
 """
-    
-    print(f"🏗️  Agent  2 Architect: Generating roadmap with Thinking mode...")
-    
-    response = client.messages.create(
-        model="claude-sonnet-4-20250514",
-        max_tokens=16000,
-        temperature=1,
-        system=system_prompt,
-        messages=[{
-            "role": "user",
-            "content": user_prompt
-        }],
-        # Deep reasoning
-        thinking={
-            "type": "enabled",
-            "budget_tokens": 10000
-        }
-    )
-    
-    # Extraire le text block (pas thinking block)
-    text = None
-    for block in response.content:
-        if block.type == "text":
-            text = block.text
-            break
 
-    if not text:
-        raise ValueError("No text block found in response")
+    print(f"🏗️  Agent 2 Architect: Reasoning with Claude 3.5 Sonnet...")
 
-    if "```json" in text:
-        text = text.split("```json")[1].split("```")[0].strip()
-    
     try:
+        response = client.messages.create(
+            model="claude-sonnet-4-20250514", # Version stable supportant le code complexe
+            max_tokens=4000,
+            temperature=0, # On veut de la précision technique, pas de créativité
+            system=system_prompt,
+            messages=[{"role": "user", "content": user_prompt}]
+        )
+
+        # Extraction propre du JSON
+        text = response.content[0].text
+        if "```json" in text:
+            text = text.split("```json")[1].split("```")[0].strip()
+        
         result = json.loads(text)
         
-        print(f"   ✓ Phase 0 required: {result['phase_0_required']}")
-        print(f"   ✓ Total effort: {result['total_effort_weeks']} weeks")
-        print(f"   ✓ Risk level: {result['risk_level']}")
-        print(f"   ✓ Services to create: {len(result.get('services_to_create', []))}")
-        
+        print(f"   ✅ Roadmap Generated: Priority {result['migration_priority']} | Risk: {result['risk_level']}")
         return result
-    
-    except json.JSONDecodeError as e:
-        print(f"   ✗ JSON parse error: {e}")
-        print(f"   Raw response: {text[:500]}")
-        raise
 
+    except Exception as e:
+        print(f"   ❌ Agent 2 Error: {str(e)}")
+        return {"error": "Failed to generate roadmap"}
 
-# TEST avec résultat Agent 1
 if __name__ == "__main__":
-    # Charger résultat Agent 1
-    with open("agent1_result.json", "r") as f:
-        analysis = json.load(f)
-    
-    result = generate_roadmap(analysis)
-    
-    # Save result
-    with open("agent2_result.json", "w") as f:
-        json.dump(result, f, indent=2)
-    
-    print("\n✅ Agent 2 complete!")
-    print(f"📄 Result saved: agent2_result.json")
+    # Test avec le rapport de ProductController que tu viens de générer
+    try:
+        with open("audit_report_gemini.json", "r") as f:
+            analysis_data = json.load(f)
+        
+        # On passe aussi le contexte que tu as vu dans ton test (Product et Report)
+        mock_memory = ["ProductController.php", "ReportController.php"]
+        
+        roadmap = generate_roadmap(analysis_data, mock_memory)
+        
+        with open("final_migration_roadmap.json", "w") as out:
+            json.dump(roadmap, out, indent=2)
+            
+        print("\n✨ La Roadmap Symfony 7 est prête dans 'final_migration_roadmap.json' !")
+    except FileNotFoundError:
+        print("⚠️  Lance d'abord l'Agent 1 pour générer 'audit_report_gemini.json'")

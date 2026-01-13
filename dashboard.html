@@ -1,0 +1,284 @@
+
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Code Health Dashboard</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { 
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 30px;
+            text-align: center;
+        }
+        .header h1 { font-size: 32px; margin-bottom: 10px; }
+        .header p { opacity: 0.9; }
+        
+        .metrics {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+            gap: 20px;
+            padding: 30px;
+        }
+        .metric-card {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 20px;
+            border-left: 4px solid #dc3545;
+        }
+        .metric-value {
+            font-size: 36px;
+            font-weight: bold;
+            color: #dc3545;
+            margin: 10px 0;
+        }
+        .metric-label {
+            color: #6c757d;
+            font-size: 14px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        
+        .health-bar {
+            margin: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+        .health-bar h3 { margin-bottom: 15px; }
+        .progress-container {
+            background: #e9ecef;
+            border-radius: 8px;
+            height: 40px;
+            position: relative;
+            overflow: hidden;
+        }
+        .progress-bar {
+            background: #dc3545;
+            height: 100%;
+            width: 38%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            font-weight: bold;
+            transition: width 0.5s;
+        }
+        
+        .services-list {
+            margin: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+        .service-item {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 3px solid #667eea;
+        }
+        .service-name { font-weight: bold; color: #495057; }
+        .service-lines { color: #6c757d; font-size: 14px; margin-top: 5px; }
+        
+        .issues-section {
+            margin: 30px;
+            padding: 20px;
+            background: #f8f9fa;
+            border-radius: 12px;
+        }
+        .issue-card {
+            background: white;
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 8px;
+            border-left: 3px solid;
+        }
+        .issue-critical { border-left-color: #dc3545; }
+        .issue-high { border-left-color: #fd7e14; }
+        .issue-medium { border-left-color: #ffc107; }
+        .issue-low { border-left-color: #28a745; }
+        
+        .footer {
+            text-align: center;
+            padding: 20px;
+            color: #6c757d;
+            font-size: 14px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🤖 Code Health Dashboard</h1>
+            <p>Multi-Agent Analyzer v2.1 • 2025-12-28 15:47</p>
+        </div>
+        
+        <div class="metrics">
+            <div class="metric-card">
+                <div class="metric-label">Business Logic</div>
+                <div class="metric-value">38%</div>
+                <div style="color: #dc3545; font-weight: bold;">CRITICAL</div>
+            </div>
+            
+            <div class="metric-card">
+                <div class="metric-label">Issues Found</div>
+                <div class="metric-value">7</div>
+                <div>Requiring attention</div>
+            </div>
+            
+            <div class="metric-card">
+                <div class="metric-label">Effort Estimate</div>
+                <div class="metric-value">0</div>
+                <div>weeks to refactor</div>
+            </div>
+            
+            <div class="metric-card">
+                <div class="metric-label">Services to Create</div>
+                <div class="metric-value">0</div>
+                <div>for extraction</div>
+            </div>
+        </div>
+        
+        <div class="health-bar">
+            <h3>Code Health Score</h3>
+            <div class="progress-container">
+                <div class="progress-bar">38% Business Logic</div>
+            </div>
+        </div>
+        
+        <div class="services-list">
+            <h3>📦 Services to Create</h3>
+            
+        </div>
+        
+        <div class="issues-section">
+            <h3>⚠️ Issues Detected</h3>
+            
+            <div class="issue-card issue-critical">
+                <div style="font-weight:bold; color:#495057;">
+                    Business Rule 
+                    <span style="float:right; color:#dc3545;">
+                        CRITICAL
+                    </span>
+                </div>
+                <div style="margin-top:8px; color:#6c757d;">
+                    Lines 318-378 • Complex date comparisons and interval calculations to determine the UI indicator...
+                </div>
+                <div style="margin-top:8px; font-size:13px; color:#007bff;">
+                    → TicketStatusService::calculateIndicatorState()
+                </div>
+            </div>
+            
+            <div class="issue-card issue-critical">
+                <div style="font-weight:bold; color:#495057;">
+                    Api Call 
+                    <span style="float:right; color:#dc3545;">
+                        CRITICAL
+                    </span>
+                </div>
+                <div style="margin-top:8px; color:#6c757d;">
+                    Lines 447-521 • Controller orchestrates a complex simulation process by calling multiple service...
+                </div>
+                <div style="margin-top:8px; font-size:13px; color:#007bff;">
+                    → SimulationService::getImpactSimulation()
+                </div>
+            </div>
+            
+            <div class="issue-card issue-high">
+                <div style="font-weight:bold; color:#495057;">
+                    Business Rule 
+                    <span style="float:right; color:#fd7e14;">
+                        HIGH
+                    </span>
+                </div>
+                <div style="margin-top:8px; color:#6c757d;">
+                    Lines 538-552 • Controller manages the commutation impact simulation workflow, including fetchin...
+                </div>
+                <div style="margin-top:8px; font-size:13px; color:#007bff;">
+                    → CommutationImpactService::processAndSaveSimulation()
+                </div>
+            </div>
+            
+            <div class="issue-card issue-high">
+                <div style="font-weight:bold; color:#495057;">
+                    Algorithm 
+                    <span style="float:right; color:#fd7e14;">
+                        HIGH
+                    </span>
+                </div>
+                <div style="margin-top:8px; color:#6c757d;">
+                    Lines 807-840 • The controller directly orchestrates a multi-step 'live scan' process. It calls ...
+                </div>
+                <div style="margin-top:8px; font-size:13px; color:#007bff;">
+                    → DslamStatusService::getLiveScanResult()
+                </div>
+            </div>
+            
+            <div class="issue-card issue-medium">
+                <div style="font-weight:bold; color:#495057;">
+                    Calculation 
+                    <span style="float:right; color:#ffc107;">
+                        MEDIUM
+                    </span>
+                </div>
+                <div style="margin-top:8px; color:#6c757d;">
+                    Lines 943-969 • The controller fetches gisement data from a service, then iterates over the resu...
+                </div>
+                <div style="margin-top:8px; font-size:13px; color:#007bff;">
+                    → AnalyseImpactService::summarizeGisementData()
+                </div>
+            </div>
+            
+            <div class="issue-card issue-medium">
+                <div style="font-weight:bold; color:#495057;">
+                    Business Rule 
+                    <span style="float:right; color:#ffc107;">
+                        MEDIUM
+                    </span>
+                </div>
+                <div style="margin-top:8px; color:#6c757d;">
+                    Lines 971-992 • Controller implements a caching and refresh mechanism for 'gisement' data. It fe...
+                </div>
+                <div style="margin-top:8px; font-size:13px; color:#007bff;">
+                    → GisementService::updateDercoDataIfNeeded()
+                </div>
+            </div>
+            
+            <div class="issue-card issue-low">
+                <div style="font-weight:bold; color:#495057;">
+                    Sql Query 
+                    <span style="float:right; color:#28a745;">
+                        LOW
+                    </span>
+                </div>
+                <div style="margin-top:8px; color:#6c757d;">
+                    Lines 696-704 • Controller action directly writes to the database via a repository call to updat...
+                </div>
+                <div style="margin-top:8px; font-size:13px; color:#007bff;">
+                    → UserSessionService::setActiveButton()
+                </div>
+            </div>
+            
+        </div>
+        
+        <div class="footer">
+            Generated by Multi-Agent Analyzer v2.1<br>
+            Gemini 2.5 Pro (Analysis) + Claude Sonnet 4.5 (Roadmap)
+        </div>
+    </div>
+</body>
+</html>
