@@ -2,6 +2,11 @@ from fastapi import FastAPI, BackgroundTasks, HTTPException, APIRouter # Ajouté
 from app.core.database import graph
 from app.core.analyzer import ProjectAnalyzer
 import os
+# IMPORTS POUR TEXT-TO-SQL
+from pydantic import BaseModel, Field
+from typing import Optional
+from app.core.text_to_sql import TextToSQLGenerator
+from app.core.bigquery_client import BigQueryClient
 
 # Import de l'orchestrateur (assure-toi que le chemin est correct)
 try:
@@ -17,7 +22,8 @@ app = FastAPI(
 )
 
 analyzer = ProjectAnalyzer()
-
+sql_generator = TextToSQLGenerator()
+bq_client = BigQueryClient()
 # --- ROUTES SYSTÈME ---
 @app.get("/", tags=["Système"])
 async def root():
@@ -94,5 +100,55 @@ def hello_windows(data: dict):
         "received_from_windows": data,
         "response_from_nixos": "Hello Windows! Communication OK ✅"
     }
+# Models
+class QueryRequest(BaseModel):
+    question: str = Field(..., description="Question en langage naturel")
+    dataset: str = Field(..., description="Dataset BigQuery")
+    table: Optional[str] = Field(None, description="Table spécifique (optionnel)")
+
+#  ROUTES TEXT-TO-SQL
+@app.post("/api/text-to-sql/query", tags=["Text-to-SQL"])
+async def query_bigquery(request: QueryRequest):
+    """Question → SQL → Exécution → Résultats"""
+    try:
+        sql = sql_generator.generate_sql(
+            question=request.question,
+            dataset=request.dataset,
+            table=request.table
+        )
+        
+        results, exec_time = bq_client.execute(sql)
+        
+        return {
+            "question": request.question,
+            "sql": sql,
+            "results": results,
+            "row_count": len(results),
+            "execution_time_ms": exec_time
+        }
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.post("/api/text-to-sql/generate", tags=["Text-to-SQL"])
+async def generate_sql_only(request: QueryRequest):
+    """Génère uniquement le SQL sans l'exécuter"""
+    try:
+        sql = sql_generator.generate_sql(
+            question=request.question,
+            dataset=request.dataset,
+            table=request.table
+        )
+        return {"question": request.question, "sql": sql}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
+
+@app.get("/api/text-to-sql/datasets", tags=["Text-to-SQL"])
+async def list_datasets():
+    """Liste les datasets BigQuery disponibles"""
+    try:
+        datasets = bq_client.list_datasets()
+        return {"datasets": datasets}
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=str(e))
 # IMPORTANT : Inclure le router dans l'application principale
 app.include_router(router)
