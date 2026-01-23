@@ -24,9 +24,25 @@ services:
       - "8002:8000"
     volumes:
       - ./chatbot-sql-service/app:/app/app  # Hot reload dev
+      - /home/nixos/.config/gcloud/application_default_credentials.json:/app/credentials.json:ro
     environment:
       - GOOGLE_CLOUD_PROJECT=scio-app-2025
       - MIGRATION_SERVICE_URL=http://migration-service:8000
+      - GOOGLE_APPLICATION_CREDENTIALS=/app/credentials.json
+    networks:
+      - scio-network
+
+  # Service 3: NGINX Reverse Proxy (Port 8080)
+  nginx:
+    image: nginx:alpine
+    container_name: nginx-proxy
+    ports:
+      - "8080:8080"
+    volumes:
+      - ./nginx.conf:/etc/nginx/nginx.conf:ro
+    depends_on:
+      - migration-service
+      - chatbot-sql-service
     networks:
       - scio-network
 

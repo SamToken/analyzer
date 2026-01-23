@@ -30,6 +30,7 @@ app.add_middleware(
 )
 
 
+# --- ROUTES SYSTÈME ---
 @app.get("/", tags=["Système"])
 async def root():
     return {
@@ -42,24 +43,6 @@ async def health():
     return {
         "status": "healthy",
         "service": "chatbot-text-to-sql"
-    }
-
-# --- ROUTES SYSTÈME ---
-@app.get("/", tags=["Système"])
-async def root():
-    return {
-        "status": "online", 
-        "database_connected": True,
-        "project": "Scio Elite"
-    }
-
-@app.get("/health", tags=["Système"])
-async def health():
-    return {
-        "status": "healthy",
-        "service": "migration-orchestrator",
-        "ip": "172.17.138.11",
-        "port": 8001
     }
 
 @app.post("/hello-windows")
