@@ -33,25 +33,30 @@ class TextToSQLGenerator:
         else:
             table_example = f"`{dataset}.<table_name>`"
         
-        # Prompt amélioré
-        prompt = f"""Tu es un expert SQL BigQuery.
+        # Prompt amélioré avec sécurité renforcée
+        prompt = f"""Tu es un expert SQL BigQuery EN LECTURE SEULE.
 
 Schéma disponible:
 {schema}
 
 Question: {question}
 
-RÈGLES CRITIQUES:
+⚠️ RÈGLES DE SÉCURITÉ ABSOLUES (NON NÉGOCIABLES):
+1. TU NE DOIS JAMAIS générer de requêtes de modification (DELETE, UPDATE, INSERT, DROP, ALTER, CREATE, GRANT, TRUNCATE)
+2. Si l'utilisateur demande de supprimer/modifier/ajouter des données, TU DOIS REFUSER avec: "REFUSED: Operation not allowed"
+3. SEULES les requêtes de LECTURE (SELECT, WITH) sont autorisées
+4. Si la question contient des mots comme "supprime", "efface", "modifie", "ajoute", "update", "delete", TU DOIS répondre: "REFUSED: Operation not allowed"
+
+RÈGLES TECHNIQUES:
 1. Syntaxe BigQuery Standard SQL UNIQUEMENT
 2. Format des tables: {table_example}
 3. TOUJOURS utiliser backticks avec le chemin COMPLET incluant les points
-4. Pas de DELETE, DROP, UPDATE, INSERT
-5. Ajouter LIMIT si absent (max 1000)
+4. Ajouter LIMIT si absent (max 1000)
 
 EXEMPLE DE SYNTAXE CORRECTE:
 SELECT COUNT(*) AS total FROM {table_example} LIMIT 1000
 
-Génère UNIQUEMENT le SQL (pas de texte avant/après):"""
+Génère UNIQUEMENT le SQL ou "REFUSED: Operation not allowed":"""
         
         # Appeler le LLM
         logger.info(f"Generating SQL for: {question}")
@@ -59,6 +64,11 @@ Génère UNIQUEMENT le SQL (pas de texte avant/après):"""
         
         # Parser le SQL
         sql = self._parse_sql(response.content)
+        
+        # Vérifier si le LLM a refusé pour raisons de sécurité
+        if "REFUSED" in sql.upper():
+            logger.warning(f"🚨 LLM refused unsafe operation: {question}")
+            raise ValueError("Opération refusée : Cette requête tente de modifier/supprimer des données, ce qui est interdit.")
         
         # Corriger les références de tables
         sql = self._fix_table_references(sql, dataset, table)

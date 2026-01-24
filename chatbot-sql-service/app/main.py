@@ -39,27 +39,29 @@ async def root():
     }
 
 @app.get("/health", tags=["Système"])
-async def health():
-    return {
-        "status": "healthy",
-        "service": "chatbot-text-to-sql"
-    }
+async def health_check_global():
+    """Endpoint pour Nginx"""
+    return {"status": "healthy", "service": "chatbot-sql-service"}
 
-@app.post("/hello-windows")
-def hello_windows(data: dict):
-    """Endpoint pour recevoir un message depuis Windows"""
-    return {
-        "received_from_windows": data,
-        "response_from_nixos": "Hello Windows! Communication OK ✅"
-    }
 # Models
 class QueryRequest(BaseModel):
     question: str = Field(..., description="Question en langage naturel")
     dataset: str = Field(..., description="Dataset BigQuery")
     table: Optional[str] = Field(None, description="Table spécifique (optionnel)")
 
-#  ROUTES TEXT-TO-SQL
-@app.post("/api/text-to-sql/query", tags=["Text-to-SQL"])
+# --- ROUTES TEXT-TO-SQL (Préfixées) ---
+router = APIRouter(prefix="/text-to-sql", tags=["Text-to-SQL"])
+
+@router.get("/health")
+async def health_check_text_to_sql():
+    """Endpoint pour le service PHP (via str_replace)"""
+    return {
+        "status": "healthy",
+        "service": "chatbot-sql-service",
+        "version": "1.0.0"
+    }
+
+@router.post("/query")
 async def query_bigquery(request: QueryRequest):
     """Question → SQL → Exécution → Résultats"""
     try:
@@ -81,7 +83,7 @@ async def query_bigquery(request: QueryRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.post("/api/text-to-sql/generate", tags=["Text-to-SQL"])
+@router.post("/generate")
 async def generate_sql_only(request: QueryRequest):
     """Génère uniquement le SQL sans l'exécuter"""
     try:
@@ -94,7 +96,7 @@ async def generate_sql_only(request: QueryRequest):
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
 
-@app.get("/api/text-to-sql/datasets", tags=["Text-to-SQL"])
+@router.get("/datasets")
 async def list_datasets():
     """Liste les datasets BigQuery disponibles"""
     try:
@@ -102,3 +104,14 @@ async def list_datasets():
         return {"datasets": datasets}
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))
+
+# Inclure le router
+app.include_router(router)
+
+@app.post("/hello-windows")
+def hello_windows(data: dict):
+    """Endpoint pour recevoir un message depuis Windows"""
+    return {
+        "received_from_windows": data,
+        "response_from_nixos": "Hello Windows! Communication OK ✅"
+    }

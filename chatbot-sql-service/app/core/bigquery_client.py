@@ -2,6 +2,7 @@ from google.cloud import bigquery
 from typing import List, Dict, Any, Tuple
 import time
 import logging
+import re
 import datetime
 
 logger = logging.getLogger(__name__)
@@ -52,18 +53,24 @@ class BigQueryClient:
             raise Exception(f"BigQuery error: {str(e)}")
     
     def _validate_query(self, sql: str):
-        """Valide que la requête est sûre"""
-        sql_upper = sql.upper()
-        
-        # Liste noire des opérations dangereuses
+        # 1. Nettoyage extrême (on enlève espaces et commentaires)
+        #  "Nettoyage de l'énoncé" avant de résoudre l'exercice
+        sql_stripped = re.sub(r'(--.*)|(/\*[\s\S]*?\*/)', '', sql).strip()
+        sql_upper = sql_stripped.upper()
+
+        # 2. La "Mailles du Filet" : Le premier mot doit être SELECT ou WITH
+        # \b assure qu'on checke le mot entier au tout début (^)
+        if not re.match(r'^(SELECT|WITH)\b', sql_upper):
+            logger.error(f"Tentative de contournement : {sql_upper[:50]}...")
+            raise ValueError("Sécurité : La requête doit impérativement être une lecture (SELECT ou WITH).")
+
+        # 3. La Blacklist (Double sécurité)
         forbidden = ['DELETE', 'DROP', 'TRUNCATE', 'UPDATE', 'INSERT', 'ALTER', 'CREATE']
         for keyword in forbidden:
-            if keyword in sql_upper:
-                raise ValueError(f"❌ Opération interdite: {keyword}")
-        
-        # Vérifier qu'il y a un SELECT
-        if 'SELECT' not in sql_upper:
-            raise ValueError("❌ Requête invalide: pas de SELECT")
+            if re.search(rf'\b{keyword}\b', sql_upper):
+                raise ValueError(f"Sécurité : Opération '{keyword}' interdite.")
+
+        return True
     
     def list_datasets(self) -> List[str]:
         """Liste tous les datasets du projet"""
