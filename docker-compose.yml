@@ -32,6 +32,20 @@ services:
     networks:
       - scio-network
 
+  discovery-service:
+    build: ./discovery-service
+    ports:
+      - "127.0.0.1:8003:8000"
+    environment:
+      DISCOVERY_TOKEN: "${DISCOVERY_TOKEN:-}"
+    networks:
+      - scio-network
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=2)"]
+      interval: 20s
+      timeout: 3s
+      retries: 3
+
   # Service 3: NGINX Reverse Proxy (Port 8080)
   nginx:
     image: nginx:alpine

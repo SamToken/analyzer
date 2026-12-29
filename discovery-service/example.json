@@ -1,0 +1,47 @@
+{
+  "events": [
+    {
+      "ticket": "T0",
+      "activity": "ORDER_PLACED",
+      "channel": "assistant",
+      "resource": "PHYSICAL",
+      "success": true,
+      "at": "2025-01-15T10:00:00"
+    },
+    {
+      "ticket": "T0",
+      "activity": "PAYMENT_RECEIVED",
+      "channel": "assistant",
+      "resource": "PHYSICAL",
+      "success": true,
+      "at": "2025-01-15T10:00:01"
+    },
+    {
+      "ticket": "T0",
+      "activity": "ORDER_PACKED",
+      "channel": "assistant",
+      "resource": "PHYSICAL",
+      "success": true,
+      "at": "2025-01-15T10:00:02"
+    },
+    {
+      "ticket": "T0",
+      "activity": "ORDER_SHIPPED",
+      "channel": "assistant",
+      "resource": "PHYSICAL",
+      "success": true,
+      "at": "2025-01-15T10:00:03"
+    },
+    {
+      "ticket": "T8",
+      "activity": "ORDER_PLACED",
+      "channel": "assistant",
+      "resource": "DIGITAL",
+      "success": true,
+      "at": "2025-01-15T10:00:00"
+    }
+  ],
+  "anchor": "ORDER_PLACED",
+  "question": "Quelles variantes observe-t-on ?",
+  "support": 1
+}
