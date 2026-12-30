@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
+from .explain import explain
 from .openrama import classify
 from .engine import analyze
 
@@ -85,7 +86,13 @@ def chat(batch: Chat):
     data = report(batch)
     mode = "local"
     if os.getenv("DISCOVERY_LLM") == "openrama":
-        intent = classify(batch.question)
+        if os.getenv("DISCOVERY_EXPLAIN") == "1":
+            explanation = explain(batch, data)
+            if explanation:
+                return explanation
+            intent = None
+        else:
+            intent = classify(batch.question)
         if intent:
             mode, q = "openrama", intent
     if mode == "openrama" and q == "bilan":

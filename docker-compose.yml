@@ -37,6 +37,7 @@ services:
     ports:
       - "127.0.0.1:8003:8000"
     environment:
+      DISCOVERY_EXPLAIN: "${DISCOVERY_EXPLAIN:-0}"
       DISCOVERY_LLM: "${DISCOVERY_LLM:-local}"
       OPENRAMA_URL: "${OPENRAMA_URL:-}"
       OPENRAMA_MODEL: "${OPENRAMA_MODEL:-}"

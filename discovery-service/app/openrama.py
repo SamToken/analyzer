@@ -1,4 +1,4 @@
-"""Only the question leaves this service. Counts and event data stay local."""
+"""OpenRAMA transport for classification or opt-in explanation."""
 import os
 
 import httpx
@@ -15,7 +15,7 @@ autre : hors sujet ou demande impossible."""
 OPTIONS = set("bilan variantes parcours associations erreurs limites autre".split())
 
 
-def classify(question):
+def complete(system, question, budget=256):
     url, token, model = (os.getenv("OPENRAMA_" + key, "").strip()
                          for key in ("URL", "TOKEN", "MODEL"))
     if not token or not model or not url.startswith("https://"):
@@ -24,15 +24,19 @@ def classify(question):
         response = httpx.post(
             url.rstrip("/") + "/chat/completions",
             headers={"Authorization": "Bearer " + token},
-            json={"model": model, "max_tokens": 256, "temperature": 0,
-                  "messages": [{"role": "system", "content": PROMPT},
+            json={"model": model, "max_tokens": budget, "temperature": 0,
+                  "messages": [{"role": "system", "content": system},
                                {"role": "user", "content": question}]},
             timeout=httpx.Timeout(8, connect=2), follow_redirects=False)
         response.raise_for_status()
         choice = response.json()["choices"][0]
         if choice.get("finish_reason") != "stop":
             return None
-        result = choice["message"]["content"].strip().lower()
-        return result if result in OPTIONS else None
+        return choice["message"]["content"].strip()
     except (httpx.HTTPError, ValueError, IndexError, KeyError, TypeError, AttributeError):
         return None
+
+
+def classify(question):
+    result = (complete(PROMPT, question) or "").lower()
+    return result if result in OPTIONS else None

@@ -8,7 +8,7 @@ import httpx
 from app.main import Chat, chat, report
 
 
-@patch.dict(os.environ, DISCOVERY_LLM="openrama", OPENRAMA_URL="https://example.invalid",
+@patch.dict(os.environ, DISCOVERY_LLM="openrama", DISCOVERY_EXPLAIN="0", OPENRAMA_URL="https://example.invalid",
             OPENRAMA_MODEL="test", OPENRAMA_TOKEN="fake")
 class Routing(unittest.TestCase):
     def setUp(self):
@@ -35,3 +35,25 @@ class Routing(unittest.TestCase):
         self.assertEqual(chat(self.batch)["mode"], "local")
         post.side_effect = httpx.ReadTimeout("timeout")
         self.assertEqual(chat(self.batch)["mode"], "local")
+
+    @patch.dict(os.environ, DISCOVERY_EXPLAIN="1")
+    @patch("app.explain.complete")
+    def test_summary(self, complete):
+        complete.return_value = json.dumps({"facts":["F0", "F1"], "labels":{
+            "ORDER_PLACED":"commande enregistrée", "ORDER_PACKED":"999 tickets"}})
+        result = chat(self.batch)
+        self.assertTrue(result["explanation"])
+        self.assertIn("commande enregistrée", result["answer"])
+        self.assertNotIn("999", result["answer"])
+        self.assertEqual(sum(r["count"] for r in result["evidence"]), 2)
+        payload = complete.call_args.args[1]
+        for marker in ('"T0"', '"T8"', '2025-01', 'parameter_set', 'channel'):
+            self.assertNotIn(marker, payload)
+
+    @patch.dict(os.environ, DISCOVERY_EXPLAIN="1")
+    @patch("app.explain.complete")
+    def test_invalid_plan(self, complete):
+        for value in (None, 'invalid', '{"facts":["F999"],"labels":{}}',
+                      '{"facts":[{}],"labels":{}}'):
+            complete.return_value = value
+            self.assertEqual(chat(self.batch)["mode"], "local")

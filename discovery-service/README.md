@@ -42,9 +42,25 @@ Limites : 4 Mio via proxy, 10 000 lignes, 150 activités. Une paire est comptée
 
 Par défaut DISCOVERY_LLM=local. Pour utiliser OpenRAMA, exporter OPENRAMA_URL
 (base HTTPS sans /chat/completions), OPENRAMA_TOKEN et OPENRAMA_MODEL côté serveur,
-puis DISCOVERY_LLM=openrama et reconstruire le service. Seule la question libre
+puis DISCOVERY_LLM=openrama et reconstruire le service. Par défaut, seule la question libre
 accompagnée de la consigne de classement est envoyée. Éviter les identifiants
 et données sensibles dans la question. Le modèle choisit une intention parmi sept.
 Python produit la réponse et les chiffres sur le lot complet, sans filtrage
 dynamique. mode=local indique aussi un repli si le routage échoue.
 Le endpoint /analyze reste local. Tester avec le même exemple JSON sur /chat.
+
+## Explication guidée par les résultats
+
+Activer DISCOVERY_EXPLAIN=1 avec DISCOVERY_LLM=openrama uniquement si le fournisseur
+est autorisé à traiter la question, les codes activité, les types de ressources,
+les comptages et les motifs agrégés (y compris les groupes d'un seul ticket).
+Le texte libre est transmis tel quel. Aucun identifiant de ticket, horodatage,
+paramétrage ou événement brut n'est extrait pour le modèle.
+Un seul appel remplace le classement. Le modèle sélectionne des faits et suggère
+des libellés à vérifier. Python calcule les chiffres et rédige les phrases à partir
+des faits sélectionnés. La sélection et la traduction peuvent être imparfaites.
+Le catalogue est limité aux huit principaux groupes de ressources avec succès
+de référence, douze succès, huit échecs, six associations et au premier parcours
+si ses dix premières étapes sont simples et réussies. Les groupes sont calculés
+sur le lot entier. Une réponse valide contient explanation=true. Sinon le service
+revient au mode local. Afficher answer en texte brut. /analyze est inchangé.
