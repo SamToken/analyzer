@@ -1,5 +1,5 @@
 """Grounded explanations. The model selects evidence and proposes short glosses."""
-from collections import defaultdict
+from collections import Counter, defaultdict
 import json
 import logging
 import os
@@ -127,10 +127,7 @@ def label_budget():
         return 1024
 
 
-def variant_summary(batch, data, use_model):
-    """Compute coverage locally, request short translations only."""
-    groups = [f for f in facts(batch, data).values() if f["kind"] == "groupe"]
-    codes = list(dict.fromkeys([batch.anchor] + [c for g in groups for c in g["codes"]]))[:8]
+def activity_labels(codes, use_model):
     labels = {}
     if use_model:
         raw = complete(
@@ -147,6 +144,14 @@ def variant_summary(batch, data, use_model):
                 pass
             if not labels:
                 logging.warning("openrama fallback=invalid_labels")
+    return labels
+
+
+def variant_summary(batch, data, use_model):
+    """Compute coverage locally, request short translations only."""
+    groups = [f for f in facts(batch, data).values() if f["kind"] == "groupe"]
+    codes = list(dict.fromkeys([batch.anchor] + [c for g in groups for c in g["codes"]]))[:8]
+    labels = activity_labels(codes, use_model)
     display = formatter(labels)
     variants = data["variants"]
     total = data["activities"][batch.anchor]
@@ -165,3 +170,57 @@ def variant_summary(batch, data, use_model):
                 source="Lot fourni par le client", mode="openrama" if labels else "local",
                 explanation=bool(labels),
                 limits="Les libellés sont à vérifier. Les associations ne prouvent ni causalité ni automatisation.")
+
+
+def activity_summary(batch, data, after_anchor=False, use_model=False):
+    """Count distinct tickets with successful activities in the requested scope."""
+    first_success = {}
+    if after_anchor:
+        for event in batch.events:
+            if event.success is True and event.activity == batch.anchor:
+                first_success[event.ticket] = min(
+                    first_success.get(event.ticket, event.at), event.at)
+        population = len(first_success)
+        scope = f"Après le premier succès de {batch.anchor} sur {population} ticket(s)"
+        if not batch.anchor:
+            scope = "Aucun code de référence fourni : impossible de calculer les activités suivantes"
+        elif not population:
+            scope = f"Aucun succès de {batch.anchor} observé"
+    else:
+        population = data["tickets"]
+        scope = f"Sur les {population} tickets étudiés"
+
+    counts = Counter()
+    seen = defaultdict(set)
+    for event in batch.events:
+        if event.success is not True:
+            continue
+        if after_anchor and (
+            event.ticket not in first_success or
+            event.at <= first_success[event.ticket] or
+            event.activity == batch.anchor
+        ):
+            continue
+        seen[event.ticket].add(event.activity)
+    for codes in seen.values():
+        counts.update(codes)
+    ranked = sorted(counts.items(), key=lambda item: (-item[1], item[0]))[:8]
+    labels = activity_labels([code for code, _ in ranked], use_model) if ranked else {}
+    display = formatter(labels)
+    lines = [scope + " — principales activités réussies :"]
+    evidence = []
+    for code, count in ranked:
+        lines.append(f"- {display(code)} : {count} sur {population} tickets.")
+        evidence.append(dict(activity=code, tickets=count, population=population,
+                             scope="strictly_after_first_anchor_success" if after_anchor else "batch"))
+    if not ranked:
+        lines.append("Aucun succès correspondant dans le lot.")
+    if after_anchor:
+        lines.append("Les événements enregistrés à la même seconde que le premier succès de référence sont exclus.")
+    if len(counts) > len(ranked):
+        lines.append("Les huit activités les plus fréquentes sont affichées.")
+    limits = ("Un ordre de journalisation ne démontre ni causalité ni automatisation. "
+              "Le paramétrage historique reste inconnu.")
+    return dict(answer="\n".join(lines), evidence=evidence, tickets=data["tickets"],
+                source="Lot fourni par le client", mode="openrama" if labels else "local",
+                explanation=bool(labels), limits=limits)

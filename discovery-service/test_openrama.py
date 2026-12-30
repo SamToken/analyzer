@@ -113,3 +113,44 @@ class Routing(unittest.TestCase):
             self.assertIn("finish_reason="+reason, str(logs.output))
             self.assertIn("reasoning_tokens=900", str(logs.output))
             self.assertNotIn("contenu privé", str(logs.output))
+
+    @patch.dict(os.environ, DISCOVERY_LLM="local", DISCOVERY_EXPLAIN="1")
+    def test_strictly_after_reference(self):
+        import datetime
+        anchor = self.batch.events[0]
+        self.batch.events.extend([
+            anchor.model_copy(update={"activity":"PRIOR", "at":anchor.at-datetime.timedelta(seconds=1)}),
+            anchor.model_copy(update={"activity":"TIE"}),
+            anchor.model_copy(update={"activity":"FAILED", "success":False,
+                                      "at":anchor.at+datetime.timedelta(seconds=1)}),
+            anchor.model_copy(update={"activity":"ORDER_PACKED",
+                                      "at":anchor.at+datetime.timedelta(seconds=2)}),
+        ])
+        self.batch.question = "Explique-moi les principales activités observées après la référence"
+        result = chat(self.batch)
+        self.assertEqual(result["mode"], "local")
+        self.assertEqual({e["activity"]: e["tickets"] for e in result["evidence"]},
+                         {"ORDER_PACKED":1, "ORDER_SHIPPED":1, "PAYMENT_RECEIVED":1})
+        self.assertTrue(all(e["population"] == 2 for e in result["evidence"]))
+        self.assertIn("même seconde", result["answer"])
+
+    @patch.dict(os.environ, DISCOVERY_EXPLAIN="1")
+    @patch("app.openrama.httpx.post", side_effect=httpx.ReadTimeout("timeout"))
+    def test_overview_fallback(self, post):
+        self.batch.question = "Explique-moi les activités"
+        result = chat(self.batch)
+        self.assertEqual(result["mode"], "local")
+        self.assertTrue(result["evidence"])
+        self.assertIn("ORDER_PLACED : 2 sur 2", result["answer"])
+
+    @patch.dict(os.environ, DISCOVERY_LLM="openrama", DISCOVERY_EXPLAIN="1")
+    @patch("app.openrama.httpx.post", side_effect=httpx.ReadTimeout("timeout"))
+    def test_after_reference_model_timeout(self, post):
+        self.batch.question = "Explique-moi les principales activités observées après la référence"
+        result = chat(self.batch)
+        self.assertEqual(result["mode"], "local")
+        self.assertIn("Après le premier succès de ORDER_PLACED", result["answer"])
+        self.assertEqual(len(result["evidence"]), 3)
+        sent = str(post.call_args.kwargs["json"])
+        self.assertNotIn(self.batch.question, sent)
+        self.assertNotIn("PHYSICAL", sent)

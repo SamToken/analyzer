@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
-from .explain import explain, variant_summary
+from .explain import activity_summary, explain, variant_summary
 from .openrama import classify
 from .engine import analyze
 
@@ -88,6 +88,16 @@ def chat(batch: Chat):
             not any(w in q for w in ("echec", "erreur", "echoue")) and
             os.getenv("DISCOVERY_EXPLAIN") == "1"):
         return variant_summary(batch, data, os.getenv("DISCOVERY_LLM") == "openrama")
+    overview = any(w in q for w in ("explique", "resume", "bilan", "se passe", "activit", "principales"))
+    specific = any(w in q for w in ("echec", "erreur", "echoue", "variante", "exception",
+                                    "different", "association", "ensemble", "associe",
+                                    "parcours", "sequence", "ordre", "chronolog",
+                                    "pourquoi", "automati", "configur"))
+    if overview and not specific and "apres" in q:
+        return activity_summary(
+            batch, data, after_anchor=True,
+            use_model=(os.getenv("DISCOVERY_LLM") == "openrama" and
+                       os.getenv("DISCOVERY_EXPLAIN") == "1"))
     mode = "local"
     if os.getenv("DISCOVERY_LLM") == "openrama":
         if os.getenv("DISCOVERY_EXPLAIN") == "1":
@@ -132,6 +142,12 @@ def chat(batch: Chat):
         answer = ("Aucune paire au seuil choisi." if not evidence else
                   "Activités associées : " + ", ".join(
                       f"{p['a']} et {p['b']} ({p['tickets']} tickets)" for p in evidence[:3]))
+    elif any(w in q for w in ("pourquoi", "automati", "configur")):
+        evidence = []
+        answer = ("Le journal permet d'observer les activités et leurs résultats. "
+                  "Leurs conditions de déclenchement nécessitent le paramétrage métier ou le code.")
+    elif overview:
+        return activity_summary(batch, data)
     else:
         evidence = []
         answer = "Je peux décrire les associations, les variantes, les parcours ou les échecs."
