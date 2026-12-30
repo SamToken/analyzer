@@ -57,3 +57,12 @@ class Routing(unittest.TestCase):
                       '{"facts":[{}],"labels":{}}'):
             complete.return_value = value
             self.assertEqual(chat(self.batch)["mode"], "local")
+
+    @patch.dict(os.environ, OPENRAMA_READ_TIMEOUT="30")
+    @patch("app.openrama.httpx.post", side_effect=httpx.ReadTimeout("sensitive"))
+    def test_timeout(self, post):
+        with self.assertLogs("app.openrama", level="WARNING") as logs:
+            self.assertEqual(chat(self.batch)["mode"], "local")
+        self.assertEqual(post.call_args.kwargs["timeout"].read, 30)
+        self.assertIn("ReadTimeout", str(logs.output))
+        self.assertNotIn("sensitive", str(logs.output))

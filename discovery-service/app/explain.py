@@ -1,6 +1,7 @@
 """Grounded explanations. The model selects evidence and proposes short glosses."""
 from collections import defaultdict
 import json
+import logging
 import re
 
 from .openrama import complete
@@ -59,15 +60,21 @@ def explain(batch, data):
     payload = json.dumps(dict(question=batch.question, tickets=data["tickets"],
                               facts=catalog), ensure_ascii=False)
     if len(payload) > 16000:
+        logging.warning("openrama fallback=context_limit")
+        return None
+    raw = complete(SYSTEM, payload, 1000)
+    if raw is None:
         return None
     try:
-        plan = json.loads(complete(SYSTEM, payload, 1000) or "")
+        plan = json.loads(raw)
         refs, labels = plan["facts"], plan["labels"]
         if (not isinstance(refs, list) or not 1 <= len(refs) <= 6 or
                 len(set(refs)) != len(refs) or not isinstance(labels, dict)):
+            logging.warning("openrama fallback=invalid_selection")
             return None
         rows = [catalog[key] for key in refs]
     except (ValueError, KeyError, TypeError, RecursionError):
+        logging.warning("openrama fallback=invalid_plan")
         return None
 
     def display(code):

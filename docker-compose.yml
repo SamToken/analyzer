@@ -37,6 +37,7 @@ services:
     ports:
       - "127.0.0.1:8003:8000"
     environment:
+      OPENRAMA_READ_TIMEOUT: "${OPENRAMA_READ_TIMEOUT:-12}"
       DISCOVERY_EXPLAIN: "${DISCOVERY_EXPLAIN:-0}"
       DISCOVERY_LLM: "${DISCOVERY_LLM:-local}"
       OPENRAMA_URL: "${OPENRAMA_URL:-}"
