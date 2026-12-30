@@ -85,3 +85,31 @@ class Routing(unittest.TestCase):
         self.assertEqual(result["mode"], "local")
         self.assertIn("PHYSICAL (1 sur 2)", result["answer"])
         self.assertEqual(len(result["evidence"]), 2)
+
+    @patch.dict(os.environ, DISCOVERY_EXPLAIN="1", OPENRAMA_LABEL_MAX_TOKENS="1024")
+    @patch("app.openrama.httpx.post")
+    def test_complete_json_at_limit(self, post):
+        self.batch.question = "Quelles variantes ?"
+        for raw in ('{"ORDER_PACKED":"commande préparée"}',
+                    '```json\n{"ORDER_PACKED":"commande préparée"}\n```'):
+            post.return_value.json.return_value = {"choices": [{"finish_reason":"length",
+                "message":{"content":raw}}]}
+            self.assertEqual(chat(self.batch)["mode"], "openrama")
+        self.assertEqual(post.call_args.kwargs["json"]["max_tokens"], 1024)
+
+    @patch.dict(os.environ, DISCOVERY_EXPLAIN="1", OPENRAMA_LABEL_MAX_TOKENS="1024")
+    @patch("app.openrama.httpx.post")
+    def test_incomplete_json_diagnostics(self, post):
+        self.batch.question = "Quelles variantes ?"
+        for reason, raw in (("length", '{"un contenu privé":'), ("content_filter", "{}"),
+                            ("length", None), ("stop", "")):
+            post.return_value.json.return_value = {"choices": [{"finish_reason":reason,
+                "message":{"content":raw}}], "usage":{"completion_tokens":1024,
+                    "completion_tokens_details":{"reasoning_tokens":900}}}
+            with self.assertLogs("app.openrama", level="WARNING") as logs:
+                result = chat(self.batch)
+            self.assertEqual(result["mode"], "local")
+            self.assertIn("PHYSICAL (1 sur 2)", result["answer"])
+            self.assertIn("finish_reason="+reason, str(logs.output))
+            self.assertIn("reasoning_tokens=900", str(logs.output))
+            self.assertNotIn("contenu privé", str(logs.output))
