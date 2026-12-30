@@ -77,13 +77,7 @@ def explain(batch, data):
         logging.warning("openrama fallback=invalid_plan")
         return None
 
-    def display(code):
-        label = labels.get(code)
-        if (isinstance(label, str) and re.fullmatch(r"[A-Za-zÀ-ÖØ-öø-ÿŒœ ’'-]{2,60}", label)
-                and not re.search(r"automati|déclench|obligatoi|toujours|jamais|entraîne|manuel", label, re.I)):
-            return f"{label} ({code})"
-        return code
-
+    display = formatter(labels)
     lines = [f"Échantillon de {data['tickets']} ticket(s)."]
     for row in rows:
         kind, n = row["kind"], row["count"]
@@ -108,3 +102,54 @@ def explain(batch, data):
     return dict(answer="\n".join(lines), evidence=rows, tickets=data["tickets"],
                 source="Lot fourni par le client", mode="openrama",
                 explanation=True, limits=lines[-1])
+
+
+def formatter(labels):
+    def display(code):
+        label = labels.get(code)
+        if (isinstance(label, str) and re.fullmatch(r"[A-Za-zÀ-ÖØ-öø-ÿŒœ ’'-]{2,60}", label)
+                and not re.search(r"automati|déclench|obligatoi|toujours|jamais|entraîne|manuel", label, re.I)):
+            return f"{label} ({code})"
+        return code
+
+    return display
+
+
+def variant_summary(batch, data, use_model):
+    """Compute coverage locally, request short translations only."""
+    groups = [f for f in facts(batch, data).values() if f["kind"] == "groupe"]
+    codes = list(dict.fromkeys([batch.anchor] + [c for g in groups for c in g["codes"]]))[:8]
+    labels = {}
+    if use_model:
+        raw = complete(
+            'Libellés français courts pour ces codes. Garde les sigles. JSON seul '
+            'de forme {"ORDER_PACKED":"commande préparée"}. Omettre les inconnus.',
+            json.dumps(codes), 256)
+        if raw:
+            try:
+                result = json.loads(raw)
+                if isinstance(result, dict):
+                    labels = {c: result[c] for c in codes if c in result and
+                              formatter(result)(c) != c}
+            except (ValueError, RecursionError):
+                pass
+            if not labels:
+                logging.warning("openrama fallback=invalid_labels")
+    display = formatter(labels)
+    variants = data["variants"]
+    total = data["activities"][batch.anchor]
+    lines = [f"{len(variants)} variantes affichées pour {display(batch.anchor)} "
+             f"sur {total} tickets. Les variantes regroupent les succès sans tenir compte de leur ordre."]
+    if sum(v["tickets"] for v in variants) < total:
+        lines.append("Seules les 30 premières variantes sont affichées.")
+    for g in groups:
+        names = ", ".join(display(c) for c in g["codes"])
+        lines.append(f"{g['resource'] or 'Ressource inconnue'} ({g['count']} sur {total}) — "
+                     + ("Autres succès communs : " + names if names else "Aucun autre succès commun")
+                     + (" …" if g["total_shared"] > len(g["codes"]) else "."))
+    if sum(g["count"] for g in groups) < total:
+        lines.append("Résumé limité aux huit ressources les plus fréquentes.")
+    return dict(answer="\n".join(lines), evidence=variants, tickets=data["tickets"],
+                source="Lot fourni par le client", mode="openrama" if labels else "local",
+                explanation=bool(labels),
+                limits="Les libellés sont à vérifier. Les associations ne prouvent ni causalité ni automatisation.")

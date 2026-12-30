@@ -66,3 +66,22 @@ class Routing(unittest.TestCase):
         self.assertEqual(post.call_args.kwargs["timeout"].read, 30)
         self.assertIn("ReadTimeout", str(logs.output))
         self.assertNotIn("sensitive", str(logs.output))
+
+    @patch.dict(os.environ, DISCOVERY_EXPLAIN="1", OPENRAMA_DISABLE_THINKING="1")
+    @patch("app.openrama.httpx.post")
+    def test_variant_glosses(self, post):
+        self.batch.question = "Quelles variantes observe-t-on ?"
+        post.return_value.json.return_value = {"choices": [{"finish_reason":"stop",
+            "message":{"content":'{"ORDER_PACKED":"commande préparée"}'}}]}
+        result = chat(self.batch)
+        self.assertIn("commande préparée", result["answer"])
+        self.assertTrue(result["explanation"])
+        request = post.call_args.kwargs["json"]
+        self.assertFalse(request["chat_template_kwargs"]["enable_thinking"])
+        self.assertNotIn("PHYSICAL", str(request))
+        self.assertNotIn(self.batch.question, str(request))
+        post.side_effect = httpx.ReadTimeout("timeout")
+        result = chat(self.batch)
+        self.assertEqual(result["mode"], "local")
+        self.assertIn("PHYSICAL (1 sur 2)", result["answer"])
+        self.assertEqual(len(result["evidence"]), 2)

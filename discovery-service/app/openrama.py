@@ -38,6 +38,8 @@ def complete(system, question, budget=256):
             url.rstrip("/") + "/chat/completions",
             headers={"Authorization": "Bearer " + token},
             json={"model": model, "max_tokens": budget, "temperature": 0,
+                  **({"chat_template_kwargs": {"enable_thinking": False}}
+                     if os.getenv("OPENRAMA_DISABLE_THINKING") == "1" else {}),
                   "messages": [{"role": "system", "content": system},
                                {"role": "user", "content": question}]},
             timeout=httpx.Timeout(seconds, connect=2), follow_redirects=False)

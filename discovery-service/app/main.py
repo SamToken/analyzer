@@ -10,7 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
-from .explain import explain
+from .explain import explain, variant_summary
 from .openrama import classify
 from .engine import analyze
 
@@ -84,6 +84,10 @@ def report(batch: Batch):
 def chat(batch: Chat):
     q = unicodedata.normalize("NFKD", batch.question.lower()).encode("ascii","ignore").decode()
     data = report(batch)
+    if ("variante" in q and data["variants"] and
+            not any(w in q for w in ("echec", "erreur", "echoue")) and
+            os.getenv("DISCOVERY_EXPLAIN") == "1"):
+        return variant_summary(batch, data, os.getenv("DISCOVERY_LLM") == "openrama")
     mode = "local"
     if os.getenv("DISCOVERY_LLM") == "openrama":
         if os.getenv("DISCOVERY_EXPLAIN") == "1":
