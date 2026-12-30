@@ -37,3 +37,14 @@ Le serveur client vérifie les droits et filtre les événements avant envoi. Ut
 | parameter_set | Référence facultative du paramétrage courant |
 
 Limites : 4 Mio via proxy, 10 000 lignes, 150 activités. Une paire est comptée une fois par ticket avec succès dans le lot entier, même entre canaux si lot mixte. Support minimal par défaut 3, confiances entre 0 et 1, lift calculé sur tickets avec succès. Les variantes regroupent les autres succès du ticket indépendamment de l'ordre. Les 30 premières variantes et séquences sont retournées. Les événements identiques à la seconde sont regroupés pour les séquences uniquement ; + signifie simultanéité apparente. Échecs comptés en lignes. Aucun jugement causal ni validation du paramétrage historique.
+
+## Routage facultatif de /chat
+
+Par défaut DISCOVERY_LLM=local. Pour utiliser OpenRAMA, exporter OPENRAMA_URL
+(base HTTPS sans /chat/completions), OPENRAMA_TOKEN et OPENRAMA_MODEL côté serveur,
+puis DISCOVERY_LLM=openrama et reconstruire le service. Seule la question libre
+accompagnée de la consigne de classement est envoyée. Éviter les identifiants
+et données sensibles dans la question. Le modèle choisit une intention parmi sept.
+Python produit la réponse et les chiffres sur le lot complet, sans filtrage
+dynamique. mode=local indique aussi un repli si le routage échoue.
+Le endpoint /analyze reste local. Tester avec le même exemple JSON sur /chat.

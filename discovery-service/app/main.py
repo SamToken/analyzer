@@ -10,6 +10,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, model_validator
 
+from .openrama import classify
 from .engine import analyze
 
 app = FastAPI(title="Discovery", docs_url=None, redoc_url=None, openapi_url=None)
@@ -82,13 +83,32 @@ def report(batch: Batch):
 def chat(batch: Chat):
     q = unicodedata.normalize("NFKD", batch.question.lower()).encode("ascii","ignore").decode()
     data = report(batch)
-    if any(w in q for w in ("echec", "erreur", "echoue")):
+    mode = "local"
+    if os.getenv("DISCOVERY_LLM") == "openrama":
+        intent = classify(batch.question)
+        if intent:
+            mode, q = "openrama", intent
+    if mode == "openrama" and q == "bilan":
+        evidence = list(data["activities"].items())[:8]
+        answer = (f"Sur {data['tickets']} tickets, voici combien présentent chaque "
+                  "activité réussie, indépendamment de l'ordre : " +
+                  (", ".join(f"{code} ({n})" for code, n in evidence) or "aucune"))
+    elif mode == "openrama" and q == "limites":
+        evidence = []
+        answer = ("Le journal seul ne permet pas de déterminer la cause, "
+                  "le paramétrage historique ou qui a déclenché une action.")
+    elif any(w in q for w in ("echec", "erreur", "echoue")):
         evidence = data["failures"]
         answer = "Lignes en échec : " + (", ".join(f"{k} ({v})" for k,v in evidence.items()) or "aucune")
     elif any(w in q for w in ("variante", "exception", "different")):
         evidence = data["variants"]
         answer = ("Précise le code de référence dans anchor." if not batch.anchor else
                   f"{len(evidence)} variante(s) affichée(s) pour {batch.anchor}.")
+        if mode == "openrama" and evidence:
+            answer += " " + " | ".join(
+                f"{v['resource'] or 'Ressource inconnue'} ({v['tickets']} ticket(s)) : "
+                + (", ".join(v["other_successes"]) or "aucun autre succès")
+                for v in evidence[:5])
     elif any(w in q for w in ("parcours", "sequence", "ordre", "chronolog")):
         evidence = data["sequences"]
         first = evidence[0]
@@ -105,5 +125,5 @@ def chat(batch: Chat):
         evidence = []
         answer = "Je peux décrire les associations, les variantes, les parcours ou les échecs."
     return dict(answer=answer, evidence=evidence, tickets=data["tickets"],
-                source="Lot fourni par le client", mode="local",
+                source="Lot fourni par le client", mode=mode,
                 limits="Cooccurrence sans causalité. Canal assistant ≠ clic. Configuration historique inconnue.")

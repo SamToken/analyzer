@@ -37,6 +37,10 @@ services:
     ports:
       - "127.0.0.1:8003:8000"
     environment:
+      DISCOVERY_LLM: "${DISCOVERY_LLM:-local}"
+      OPENRAMA_URL: "${OPENRAMA_URL:-}"
+      OPENRAMA_MODEL: "${OPENRAMA_MODEL:-}"
+      OPENRAMA_TOKEN: "${OPENRAMA_TOKEN:-}"
       DISCOVERY_TOKEN: "${DISCOVERY_TOKEN:-}"
     networks:
       - scio-network
